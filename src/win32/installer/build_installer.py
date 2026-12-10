@@ -101,7 +101,7 @@ def run_wix4(args) -> None:
   crt_subdir = (
       'Microsoft.VC145.CRT' if vc_tools_minor >= 50 else 'Microsoft.VC143.CRT'
   )
-  redist_64bit = redist_root.joinpath(arch).joinpath(crt_subdir)
+  redist_dir = redist_root.joinpath(arch).joinpath(crt_subdir)
   version_file = pathlib.Path(args.version_file).resolve()
   version = mozc_version.MozcVersion(version_file)
   credit_file = pathlib.Path(args.credit_file).resolve()
@@ -109,7 +109,6 @@ def run_wix4(args) -> None:
   qt_dir = pathlib.Path(args.qt_core_dll).parent.parent.resolve()
   icon_path = pathlib.Path(args.icon_path).resolve()
   mozc_tip32 = pathlib.Path(args.mozc_tip32).resolve()
-  mozc_tip64 = pathlib.Path(args.mozc_tip64).resolve()
   mozc_broker = pathlib.Path(args.mozc_broker).resolve()
   mozc_server = pathlib.Path(args.mozc_server).resolve()
   mozc_cache_service = pathlib.Path(args.mozc_cache_service).resolve()
@@ -148,10 +147,9 @@ def run_wix4(args) -> None:
       '-define', f'OmahaClientStateKey={omaha_clientstate_key}',
       '-define', f'OmahaChannelType={omaha_channel_type}',
       '-define', f'VSConfigurationName={vs_configuration_name}',
-      '-define', f'ReleaseRedistCrt64Dir={redist_64bit}',
+      '-define', f'ReleaseRedistCrt64Dir={redist_dir}',
       '-define', f'AddRemoveProgramIconPath={icon_path}',
       '-define', f'MozcTIP32Path={mozc_tip32}',
-      '-define', f'MozcTIP64Path={mozc_tip64}',
       '-define', f'MozcBroker64Path={mozc_broker}',
       '-define', f'MozcServer64Path={mozc_server}',
       '-define', f'MozcCacheService64Path={mozc_cache_service}',
@@ -164,6 +162,9 @@ def run_wix4(args) -> None:
       '-out', args.output,
       '-src', args.wxs_path,
   ]
+  if args.mozc_tip64:
+    mozc_tip64 = pathlib.Path(args.mozc_tip64).resolve()
+    commands += ['-define', f'MozcTIP64Path={mozc_tip64}']
   if args.mozc_tip64arm and args.mozc_tip64x:
     mozc_tip64arm = pathlib.Path(args.mozc_tip64arm).resolve()
     mozc_tip64x = pathlib.Path(args.mozc_tip64x).resolve()
@@ -203,7 +204,7 @@ def main():
       '--arch',
       dest='arch',
       default='x64',
-      choices=['x64', 'arm64'],
+      choices=['x64', 'x86', 'arm64'],
   )
   parser.add_argument(
       '--enable_win_universal_installer',

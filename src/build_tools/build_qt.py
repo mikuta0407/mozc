@@ -593,7 +593,7 @@ def parse_args(argv: Union[Sequence[str], None] = None) -> argparse.Namespace:
     parser.add_argument(
         '--target_arch',
         help='target architecture',
-        choices=['x64', 'arm64'],
+        choices=['x64', 'x86', 'arm64'],
         default=normalize_win_arch(platform.uname().machine),
     )
     parser.add_argument(
@@ -847,10 +847,10 @@ def normalize_win_arch(arch: str) -> str:
   """Normalize the architecture name for Windows build environment.
 
   Args:
-    arch: 'amd64', 'x64', 'arm64', or its capitalization variants.
+    arch: 'amd64', 'x64', 'x86', 'arm64', or its capitalization variants.
 
   Returns:
-    Either 'x64' or 'arm64'.
+    One of 'x64', 'x86' or 'arm64'.
 
   Raises:
     ValueError: When the given architecture does not match any of them.
@@ -858,6 +858,7 @@ def normalize_win_arch(arch: str) -> str:
   normalized = {
       'amd64': 'x64',
       'x64': 'x64',
+      'x86': 'x86',
       'arm64': 'arm64',
   }.get(arch.lower())
   if not normalized:

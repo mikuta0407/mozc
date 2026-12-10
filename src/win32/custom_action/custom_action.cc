@@ -225,11 +225,14 @@ UINT __stdcall EnsureAllApplicationPackagesPermisssions(MSIHANDLE msi_handle) {
           mozc::WinSandbox::AppContainerVisibilityType::kProgramFiles)) {
     return ERROR_INSTALL_FAILURE;
   }
+#if !defined(_M_IX86)
+  // The 32-bit installer for 32-bit Windows does not ship the 64-bit TIP DLL.
   if (!mozc::WinSandbox::EnsureAllApplicationPackagesPermisssion(
           GetMozcComponentPath(mozc::kMozcTIP64),
           mozc::WinSandbox::AppContainerVisibilityType::kProgramFiles)) {
     return ERROR_INSTALL_FAILURE;
   }
+#endif  // !_M_IX86
   return ERROR_SUCCESS;
 }
 
@@ -452,6 +455,9 @@ UINT __stdcall RegisterTIP(MSIHANDLE msi_handle) {
   mozc::ScopedCOMInitializer com_initializer;
   HRESULT result = S_OK;
 
+#if !defined(_M_IX86)
+  // The 32-bit installer for 32-bit Windows does not ship the 64-bit TIP DLL,
+  // so the 64-bit COM server is registered only by 64-bit installers.
   // Register 64-bit TIP COM server.
   // Unlike 32-bit TIP DLL, which is always x86, the expected 64-bit TIP DLL
   // can be x64 or ARM64X depending on the target environment.
@@ -472,6 +478,7 @@ UINT __stdcall RegisterTIP(MSIHANDLE msi_handle) {
     UnregisterTIP(msi_handle);
     return ERROR_INSTALL_FAILURE;
   }
+#endif  // !_M_IX86
 
   // Register 32-bit TIP COM server.
   const std::wstring tip32_path = GetMozcComponentPath(mozc::kMozcTIP32);

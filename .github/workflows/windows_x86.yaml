@@ -1,0 +1,82 @@
+name: CI for Windows (x86)
+# https://github.com/google/mozc/blob/master/docs/build_mozc_in_windows.md
+
+# Run on push.
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Prevent previous workflows from running.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build_x86_on_x64:
+    # https://github.com/actions/runner-images/blob/main/images/windows/Windows2025-Readme.md
+    runs-on: windows-2025
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          submodules: false
+          persist-credentials: false
+
+      - name: Try to restore update_deps cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: src/third_party_cache
+          key: update_deps-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/build_tools/update_deps.py') }}
+
+      # update_deps.py needs Python 3.14+ to use the smaller Zstandard archives.
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: '3.14'
+
+      - name: Install Dependencies
+        shell: pwsh
+        working-directory: .\src
+        # This command uses src/third_party_cache as the download cache.
+        run: |
+          python build_tools/update_deps.py
+
+      - name: Build Qt
+        shell: pwsh
+        working-directory: .\src
+        run: |
+          python build_tools/build_qt.py --release --confirm_license --target_arch=x86
+
+      # This is needed only for GitHub Actions where free disk space is quite limited.
+      - name: Delete Qt src to save disk space
+        shell: pwsh
+        working-directory: .\src
+        run: |
+          Remove-Item third_party\qt_src -Recurse -Force
+
+      - name: build artifacts
+        shell: pwsh
+        working-directory: .\src
+        env:
+          ANDROID_NDK_HOME: ""
+        run: |
+          bazelisk build package --config release_build --platforms=//:windows-x86_32
+
+      # The installer target always names its output Mozc64.msi.
+      - name: rename to Mozc32.msi
+        shell: pwsh
+        working-directory: .\src
+        run: |
+          Copy-Item bazel-bin\win32\installer\Mozc64.msi Mozc32.msi
+
+      - name: upload Mozc32.msi
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
+        with:
+          name: Mozc32.msi
+          path: src/Mozc32.msi
+          if-no-files-found: error
